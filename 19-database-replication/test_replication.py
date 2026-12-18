@@ -91,3 +91,12 @@ class FailoverTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplicaInputTest(unittest.TestCase):
+    def test_delay_range_must_be_nonnegative_and_ordered(self):
+        for pair in ((-50, -40), (50, 10), (float("nan"), 1), (0,), ("0", 1)):
+            with self.subTest(pair=pair):
+                with self.assertRaisesRegex(ValueError, "delay_ms"):
+                    Replica("r", pair)
+        self.assertEqual(Replica("r", (0, 0)).delay_ms, (0, 0))
