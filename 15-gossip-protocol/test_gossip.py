@@ -114,3 +114,13 @@ class FailureDetectionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClusterInputTest(unittest.TestCase):
+    def test_integer_options_reject_floats_and_booleans(self):
+        for name in ("size", "fanout", "timeout"):
+            for value in (1.5, True, 2.0):
+                with self.subTest(name=name, value=value):
+                    options = {"size": 5, "fanout": 1, "timeout": 5, name: value}
+                    with self.assertRaisesRegex(ValueError, name):
+                        Cluster(rng=random.Random(1), **options)

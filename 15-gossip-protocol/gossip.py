@@ -47,6 +47,9 @@ class Node:
 class Cluster:
     def __init__(self, size: int, rng: random.Random, fanout: int = 1, loss: float = 0.0,
                  timeout: int = 5, heartbeats: bool = True) -> None:
+        for name, value in (("size", size), ("fanout", fanout), ("timeout", timeout)):
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError(f"{name} must be a whole number, got {value!r}")
         if size < 2 or not 1 <= fanout < size or not 0 <= loss < 1 or timeout < 1:
             raise ValueError("need size >= 2, 1 <= fanout < size, 0 <= loss < 1, timeout >= 1")
         self.nodes = [Node(i) for i in range(size)]
