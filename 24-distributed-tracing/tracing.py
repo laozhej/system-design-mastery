@@ -147,6 +147,8 @@ class TailSampler:
         self.rng = rng
 
     def keep(self, trace: list[Span]) -> bool:
+        if not trace:
+            raise ValueError("a trace needs at least one span")
         root_duration = max(s.end for s in trace) - min(s.start for s in trace)
         if any(s.error for s in trace) or root_duration >= self.slow_ms:
             return True

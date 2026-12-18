@@ -144,3 +144,9 @@ class Tail(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmptyTraceTest(unittest.TestCase):
+    def test_tail_sampler_rejects_empty_trace(self):
+        with self.assertRaisesRegex(ValueError, "a trace needs at least one span"):
+            TailSampler(10, 0.1, random.Random(1)).keep([])
