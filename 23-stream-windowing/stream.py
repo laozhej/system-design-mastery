@@ -45,13 +45,19 @@ class Result:
 
 class WindowedCount:
     def __init__(self, size: float, max_delay: float = 0.0, allowed_lateness: float = 0.0,
-                 use_event_time: bool = True) -> None:
+                 use_event_time: bool = True, max_ahead: float | None = None) -> None:
         # bool subclasses int, and NaN fails every comparison, so check both explicitly.
         if isinstance(size, bool) or not math.isfinite(size) or size <= 0:
             raise ValueError(f"window size must be a finite number > 0, got {size!r}")
         for name, value in (("max_delay", max_delay), ("allowed_lateness", allowed_lateness)):
             if isinstance(value, bool) or not math.isfinite(value) or value < 0:
                 raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+        if max_ahead is not None and (
+            isinstance(max_ahead, bool) or not math.isfinite(max_ahead) or max_ahead < 0
+        ):
+            raise ValueError("max_ahead must be finite and >= 0")
+        self.max_ahead = max_ahead
+        self.rejected = 0  # timestamps too far ahead of the arrival clock
         self.size = size
         # Float `%` is exact for a whole-number size, and fast. A fractional size needs exact
         # arithmetic on the written decimals: in floats 0.3 % 0.1 is 0.0999..., which put an
@@ -67,6 +73,9 @@ class WindowedCount:
         self.peak_windows = 0  # most windows held in memory at once
 
     def process(self, event: Event) -> list[Result]:
+        if self.max_ahead is not None and event.event_time > event.arrival_time + self.max_ahead:
+            self.rejected += 1  # a bad device clock must not advance the watermark
+            return []
         now = event.arrival_time
         time = event.event_time if self.use_event_time else now
         if self._exact_size is None:

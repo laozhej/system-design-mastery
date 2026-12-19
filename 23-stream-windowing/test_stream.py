@@ -70,6 +70,15 @@ class Watermarks(unittest.TestCase):
         self.assertEqual(results[0].total, 2)
         self.assertFalse(results[0].update)
 
+    def test_rejects_far_future_timestamps_without_moving_watermark(self) -> None:
+        counter = WindowedCount(60, max_ahead=5)
+        feed(counter, at(10), at(4_000_000_000, 25), at(34, 30))
+        self.assertEqual((counter.watermark, counter.rejected), (34, 1))
+        feed(counter, *(at(t) for t in range(35, 330)))
+        self.assertEqual(counter.dropped, 0)
+        with self.assertRaises(ValueError):
+            WindowedCount(60, max_ahead=float("nan"))
+
     def test_watermark_never_goes_backwards(self) -> None:
         counter = WindowedCount(60, max_delay=5)
         feed(counter, at(100), at(20, arrival_time=101))
