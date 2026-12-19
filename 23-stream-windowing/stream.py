@@ -92,7 +92,12 @@ class WindowedCount:
             if start in self.fired:  # late but allowed: publish the corrected total now
                 results.append(Result(start, self.totals[start], now, update=True))
         # The watermark trails the newest event time by max_delay, and never goes backwards.
-        self.watermark = max(self.watermark, time - self.max_delay)
+        if not self.max_delay or (float(time).is_integer() and float(self.max_delay).is_integer()):
+            candidate = time - self.max_delay
+        else:
+            # Use the same decimal arithmetic as window ends so 0.3 - 0.1 reaches 0.2.
+            candidate = float(Fraction(str(time)) - Fraction(str(self.max_delay)))
+        self.watermark = max(self.watermark, candidate)
         results += self._fire(now)
         self.peak_windows = max(self.peak_windows, len(self.totals))
         return results

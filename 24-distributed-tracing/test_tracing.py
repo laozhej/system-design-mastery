@@ -117,9 +117,24 @@ class CriticalPath(unittest.TestCase):
                  span("db", "svc", 5, 40)]
         self.assertEqual([s.service for s in critical_path(trace)], ["root", "svc", "db"])
 
+    def test_trace_started_in_another_system(self) -> None:
+        tracer = Tracer(random.Random(1))
+        caller = parse_traceparent(f"00-{TRACE}-{PARENT}-01")
+        api = tracer.start("api", caller, 0)
+        database = tracer.start("database", api.context, 10)
+        tracer.finish(database, 90)
+        tracer.finish(api, 100)
+        self.assertEqual(api.parent_id, PARENT)
+        self.assertEqual([s.service for s in critical_path(tracer.spans)], ["api", "database"])
+
     def test_needs_exactly_one_root(self) -> None:
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "missing in the middle"):
             critical_path([span("a", None, 0, 1), span("b", None, 0, 1)])
+
+    def test_rejects_a_missing_middle_span(self) -> None:
+        trace = [span("api", None, 0, 100), span("database", "missing", 10, 90)]
+        with self.assertRaisesRegex(ValueError, "missing in the middle"):
+            critical_path(trace)
 
 
 class Tail(unittest.TestCase):

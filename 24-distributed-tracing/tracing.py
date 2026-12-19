@@ -115,9 +115,12 @@ def critical_path(trace: list[Span]) -> list[Span]:
     waiting for at the end. Before that child started, it was waiting on whichever child
     finished last before that moment, and so on. Recurse into each child the same way.
     """
-    roots = [s for s in trace if s.parent_id is None]
+    # An external caller sends its span ID, but we never record its span.
+    span_ids = {s.span_id for s in trace}
+    roots = [s for s in trace if s.parent_id not in span_ids]
     if len(roots) != 1:
-        raise ValueError(f"a trace needs exactly one root span, found {len(roots)}")
+        hint = " (spans may be missing in the middle)" if len(roots) > 1 else ""
+        raise ValueError(f"a trace needs exactly one root span, found {len(roots)}{hint}")
     children: dict[str, list[Span]] = {}
     for span in trace:
         children.setdefault(span.parent_id or "", []).append(span)

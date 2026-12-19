@@ -64,6 +64,15 @@ class Watermarks(unittest.TestCase):
         self.assertEqual(feed(counter, at(30), at(64)), [])  # watermark 59: not yet
         self.assertEqual([r.total for r in feed(counter, at(65))], [1])  # watermark 60
 
+    def test_fractional_max_delay_publishes_at_the_window_end(self) -> None:
+        counter = WindowedCount(0.1, max_delay=0.1)
+        self.assertEqual(feed(counter, at(0.1), at(0.29)), [])
+        self.assertEqual(feed(counter, at(0.3)), [Result(0.1, 1, 0.3, update=False)])
+        self.assertEqual(counter.watermark, 0.2)
+        self.assertEqual(feed(counter, at(0.15, arrival_time=0.31)), [])
+        self.assertEqual(counter.watermark, 0.2)
+        self.assertEqual(counter.dropped, 1)
+
     def test_out_of_order_within_max_delay_is_counted_in_the_first_result(self) -> None:
         counter = WindowedCount(60, max_delay=10)
         results = feed(counter, at(58), at(62), at(55, arrival_time=63), at(71))
